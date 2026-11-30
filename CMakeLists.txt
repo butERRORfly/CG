@@ -94,29 +94,24 @@ find_program(GLSLC_FOUND glslc)
 if(GLSLC_FOUND)
 	set(_SHADER_BINARIES)
 
-	macro(compile_shader SHADER_FILE)
+	macro(compile_shader SHADER_FILE SHADER_BINARY)
 		set(SHADER_SOURCE ${CMAKE_SOURCE_DIR}/shaders/${SHADER_FILE})
-		set(SHADER_BINARY ${SHADER_FILE}.spv)
 		set(SHADER_BINARY_PATH ${CMAKE_SOURCE_DIR}/shaders/${SHADER_BINARY})
 
 		add_custom_command(
 			OUTPUT ${SHADER_BINARY_PATH}
-			COMMAND glslc ${SHADER_SOURCE} -o ${SHADER_BINARY_PATH}
+			COMMAND "${GLSLC_FOUND}" ${ARGN} "${SHADER_SOURCE}" -o "${SHADER_BINARY_PATH}"
 			DEPENDS ${SHADER_SOURCE}
-			COMMENT "Compiling ${SHADER_FILE} shader"
+			COMMENT "Compiling ${SHADER_BINARY}"
+			VERBATIM
 		)
 
 		list(APPEND _SHADER_BINARIES ${SHADER_BINARY_PATH})
 	endmacro()
 
-	# To compile shader file, use compile_shader function with a file name
-	# of a shader inside shaders directory. See example below:
-
-	# compile_shader(example.vert)
-	# compile_shader(example.frag)
-
-	compile_shader(tetra.vert)
-	compile_shader(tetra.frag)
+	compile_shader(tetra.vert tetra.vert.spv)
+	compile_shader(tetra.frag tetra.frag.spv)
+	compile_shader(tetra.vert tetra.shadow.vert.spv -DSHADOW_PASS)
 
 	add_custom_target(shaders DEPENDS ${_SHADER_BINARIES})
 	add_dependencies(${PROJECT_NAME} shaders)

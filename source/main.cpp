@@ -18,7 +18,7 @@ namespace
     constexpr int32_t default_window_width = 1280;
     constexpr int32_t default_window_height = 720;
 
-    constexpr char default_window_title[] = "CG Lab 3 - Texture mapping";
+    constexpr char default_window_title[] = "CG Lab 4 - Shadow mapping";
 
     GLFWwindow* glfw_window;
 } // namespace

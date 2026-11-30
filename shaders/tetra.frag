@@ -3,11 +3,13 @@
 layout(location = 0) in vec3 worldPosition;
 layout(location = 1) in vec3 worldNormal;
 layout(location = 2) in vec2 textureUV;
+layout(location = 3) in vec4 shadowPosition;
 layout(location = 0) out vec4 outColor;
 
 // Общий UBO сцены: камера, ambient, directional и числа активных источников.
 layout(std140, set = 0, binding = 0) uniform SceneUniforms {
     mat4 viewProjection;
+    mat4 shadowViewProjection;
     vec4 cameraPosition;
     vec4 viewDirection;
     vec4 ambientColorIntensity;
@@ -26,6 +28,7 @@ layout(std140, set = 1, binding = 0) uniform ModelUniforms {
 
 // Один дескриптор объединяет изображение и настройки выборки.
 layout(set = 1, binding = 1) uniform sampler2D albedoTexture;
+layout(set = 0, binding = 3) uniform sampler2DShadow shadowMap;
 
 // Параметры эффектов передаются через push constants перед рисованием модели.
 // Порядок и размер (28 байт) совпадают с C++ SamplingConstants.
@@ -129,6 +132,17 @@ vec3 safeNormalize(vec3 value) {
     return value * inversesqrt(max(dot(value, value), 0.000001));
 }
 
+float directionalVisibility() {
+    vec3 ndc = shadowPosition.xyz / shadowPosition.w;
+    vec2 uv = ndc.xy * 0.5 + 0.5;
+    // Viewport карты использует положительную высоту, поэтому UV.y не отражаем.
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) ||
+        ndc.z < 0.0 || ndc.z >= 1.0)
+        return 1.0;
+    // У карты один mip-уровень. Сэмплер сравнивает ndc.z с глубиной в текселях.
+    return textureLod(shadowMap, vec3(uv, ndc.z), 0.0);
+}
+
 vec3 blinnPhong(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo) {
     // Закон Ламберта: диффузный вклад = Kd * max(N*L, 0), N и L нормализованы.
     float diffuse = max(dot(N, L), 0.0);
@@ -159,7 +173,8 @@ void main() {
     // Направленный свет: лучи параллельны, затухания с расстоянием нет.
     // В UI direction задаёт ход лучей, а L должен указывать ОТ поверхности К свету.
     vec3 L = safeNormalize(-scene.lightDirection.xyz);
-    color += blinnPhong(N, V, L, scene.lightColorIntensity.rgb * scene.lightColorIntensity.w, albedo);
+    vec3 sunRadiance = scene.lightColorIntensity.rgb * scene.lightColorIntensity.w;
+    color += blinnPhong(N, V, L, sunRadiance, albedo) * directionalVisibility();
 
     // Расчет света.
     for (int i = 0; i < scene.lightCounts.x; ++i) {
